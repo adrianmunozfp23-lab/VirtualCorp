@@ -1,0 +1,68 @@
+---
+# Pla d'adreçament DHCP de la delegació 17 (font única per a Kea).
+# Les MAC són les de VirtualBox (NIC1 de cada màquina).
+kea_interface: eth0
+kea_domain: vcorp.local
+kea_dns_servers:
+  - 10.17.0.137            # dns01 (BIND9, activitat següent)
+
+# Adreces fixes fora del DHCP: pve01 .133, dhcp01 .136, dns01 .137 (privada)
+kea_subnets:
+  - id: 1
+    name: dmz
+    subnet: 10.17.0.192/27
+    gateway: 10.17.0.193
+    pool: 10.17.0.200 - 10.17.0.222
+    reservations:
+      - { hostname: websrv, mac: "08:00:27:BC:E9:36", ip: 10.17.0.197 }
+
+  - id: 2
+    name: privada
+    subnet: 10.17.0.128/26
+    gateway: 10.17.0.129
+    pool: 10.17.0.160 - 10.17.0.190
+    reservations:
+      - { hostname: dbsrv, mac: "08:00:27:64:B7:0C", ip: 10.17.0.134 }
+      - { hostname: infosrv, mac: "08:00:27:3C:66:ED", ip: 10.17.0.135 }
+
+  - id: 3
+    name: planta00
+    subnet: 10.17.0.0/25
+    gateway: 10.17.0.1
+    pool: 10.17.0.100 - 10.17.0.126
+    reservations:
+      - { hostname: expo1, mac: "08:00:27:0A:96:2C", ip: 10.17.0.33 }
+      - { hostname: expo2, mac: "08:00:27:21:5C:20", ip: 10.17.0.34 }
+      - { hostname: expo3, mac: "08:00:27:86:FF:32", ip: 10.17.0.35 }
+      - { hostname: expo4, mac: "08:00:27:1F:44:E5", ip: 10.17.0.36 }
+      - { hostname: printer0, mac: "08:00:27:45:6D:29", ip: 10.17.0.65 }
+
+  - id: 4
+    name: planta01
+    subnet: 10.17.1.0/24
+    gateway: 10.17.1.1
+    pool: 10.17.1.100 - 10.17.1.250
+    reservations:
+      - { hostname: printer1, mac: "08:00:27:31:F7:E2", ip: 10.17.1.65 }
+
+  - id: 5
+    name: planta02
+    subnet: 10.17.2.0/24
+    gateway: 10.17.2.1
+    pool: 10.17.2.100 - 10.17.2.250
+    reservations:
+      - { hostname: printer2, mac: "08:00:27:D9:9D:6C", ip: 10.17.2.65 }
+
+  - id: 6
+    name: planta03
+    subnet: 10.17.3.0/25
+    gateway: 10.17.3.1
+    pool: 10.17.3.100 - 10.17.3.126
+    reservations:
+      - { hostname: printer3, mac: "08:00:27:9C:31:AA", ip: 10.17.3.65 }
+
+  - id: 7
+    name: direccio
+    subnet: 10.17.3.128/25
+    gateway: 10.17.3.129
+    pool: 10.17.3.150 - 10.17.3.254

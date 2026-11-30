@@ -50,7 +50,7 @@ log_info "Creant la VM $name"
 "$VBOXMANAGE_BIN" modifyvm "$name" --nested-hw-virt on \
     || { log_err "Aquest VirtualBox/CPU no permet --nested-hw-virt"; exit 1; }
 "$VBOXMANAGE_BIN" modifyvm "$name" --nic1 intnet --intnet1 "${nets%%,*}" \
-    --nictype1 82540EM --macaddress1 "$PVE_MAC"
+    --nictype1 82540EM --macaddress1 "$PVE_MAC" --nicpromisc1 allow-all
 
 dir="$(dirname "$("$VBOXMANAGE_BIN" showvminfo "$name" --machinereadable | sed -n 's/^CfgFile="\(.*\)"/\1/p')")"
 "$VBOXMANAGE_BIN" createmedium disk --filename "$dir/$name.vdi" --size $((PVE_DISK_GB * 1024)) --variant Standard >/dev/null

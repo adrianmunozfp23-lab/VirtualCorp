@@ -48,3 +48,14 @@ create_templates: ## Crea els templates Debian server i desktop
 
 deploy_equipment: ## Desplega servidors, impressores, PCs i pve01
 	bash automation/scripts/deploy/deploy_equipment.sh
+
+.PHONY: deploy_dhcp
+
+TF_DIR := infrastructure/terraform/proxmox
+TF_VARFILE := $(wildcard $(TF_DIR)/terraform.local.tfvars)
+
+deploy_dhcp: ## Desplega dhcp01 (Terraform) i configura Kea i els relays (Ansible)
+	cd $(TF_DIR) && terraform init -input=false
+	cd $(TF_DIR) && terraform apply $(if $(TF_VARFILE),-var-file=terraform.local.tfvars)
+	cd automation/ansible && ansible-galaxy collection install -r requirements.yml
+	cd automation/ansible && ansible-playbook playbooks/configure_dhcp_dns.yml

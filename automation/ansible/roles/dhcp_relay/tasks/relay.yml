@@ -1,0 +1,38 @@
+---
+# Es llegeix l'estat abans d'escriure: correcte -> res; existeix diferent -> set; no existeix -> add.
+- name: "Llegir el relay {{ relay.name }}"
+  community.routeros.command:
+    commands:
+      - /ip/dhcp-relay print count-only where name="{{ relay.name }}"
+      - >-
+        /ip/dhcp-relay print count-only where name="{{ relay.name }}"
+        interface="{{ relay.interface }}" local-address="{{ relay.local_address }}"
+        dhcp-server="{{ dhcp_relay_server }}" disabled=no
+  register: relay_check
+  changed_when: false
+
+- name: "Actualitzar el relay {{ relay.name }}"
+  community.routeros.command:
+    commands:
+      - >-
+        /ip/dhcp-relay set [find name="{{ relay.name }}"]
+        interface={{ relay.interface }} local-address={{ relay.local_address }}
+        dhcp-server={{ dhcp_relay_server }} disabled=no
+  register: ros_out
+  changed_when: true
+  failed_when: "ros_out.stdout | join('\n') is search('failure:|syntax error|bad command|no such item|invalid value|expected end of command')"
+  when:
+    - relay_check.stdout[0].splitlines() | last | trim | int > 0
+    - relay_check.stdout[1].splitlines() | last | trim | int == 0
+
+- name: "Crear el relay {{ relay.name }}"
+  community.routeros.command:
+    commands:
+      - >-
+        /ip/dhcp-relay add name="{{ relay.name }}"
+        interface={{ relay.interface }} local-address={{ relay.local_address }}
+        dhcp-server={{ dhcp_relay_server }} disabled=no
+  register: ros_out
+  changed_when: true
+  failed_when: "ros_out.stdout | join('\n') is search('failure:|syntax error|bad command|no such item|invalid value|expected end of command')"
+  when: relay_check.stdout[0].splitlines() | last | trim | int == 0

@@ -1,0 +1,30 @@
+---
+- name: Instal·lar Kea DHCPv4
+  ansible.builtin.apt:
+    name: kea-dhcp4-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Escriure la configuració de Kea (validada abans de substituir-la)
+  ansible.builtin.template:
+    src: kea-dhcp4.conf.j2
+    dest: "{{ kea_config_file }}"
+    owner: root
+    group: _kea
+    mode: "0640"
+    validate: kea-dhcp4 -t %s
+  notify: Reiniciar Kea
+
+- name: Habilitar i iniciar Kea
+  ansible.builtin.systemd_service:
+    name: kea-dhcp4-server
+    enabled: true
+    state: started
+
+- name: Aplicar els canvis pendents abans de comprovar l'estat
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprovar que Kea està actiu
+  ansible.builtin.command: systemctl is-active kea-dhcp4-server
+  changed_when: false

@@ -11,12 +11,40 @@ all:
             - mikrotik2
             - mikrotik3
     routeros:
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: community.routeros.routeros
+        # +cet1024w: sense colors ni autodetecció de terminal (evita timeouts de network_cli)
+        ansible_user: sysadmin+cet1024w
+        # Només el camí a la clau privada; la clau no és al repositori.
+        ansible_ssh_private_key_file: "{{ lookup('env', 'HOME') }}/.ssh/vcorp_sysadmin"
       hosts:
         mikrotik0:
-          ansible_connection: ansible.netcommon.network_cli
-          ansible_network_os: community.routeros.routeros
           ansible_host: 127.0.0.1
           ansible_port: 2200
-          ansible_user: sysadmin
-          # Només el camí a la clau privada; la clau no és al repositori.
+          dhcp_relays:
+            - { name: vcorp-dmz, interface: ether3, local_address: 10.17.0.193 }
+            - { name: vcorp-privada, interface: ether4, local_address: 10.17.0.129 }
+        # mikrotik1..3 només són accessibles pel túnel WireGuard
+        mikrotik1:
+          ansible_host: 10.17.0.226
+          dhcp_relays:
+            - { name: vcorp-planta00, interface: ether4, local_address: 10.17.0.1 }
+        mikrotik2:
+          ansible_host: 10.17.0.230
+          dhcp_relays:
+            - { name: vcorp-planta01, interface: ether4, local_address: 10.17.1.1 }
+            - { name: vcorp-planta02, interface: ether5, local_address: 10.17.2.1 }
+        mikrotik3:
+          ansible_host: 10.17.0.234
+          dhcp_relays:
+            - { name: vcorp-planta03, interface: ether3, local_address: 10.17.3.1 }
+            - { name: vcorp-direccio, interface: ether4, local_address: 10.17.3.129 }
+    dhcp:
+      hosts:
+        dhcp01:
+          ansible_host: 10.17.0.136
+          ansible_user: root
           ansible_ssh_private_key_file: "{{ lookup('env', 'HOME') }}/.ssh/vcorp_sysadmin"
+          # El contenidor el recrea Terraform: s'accepta la clau de host nova només la primera vegada
+          ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new

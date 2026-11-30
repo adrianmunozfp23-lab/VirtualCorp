@@ -1,0 +1,7 @@
+---
+- name: Configurar cada relay DHCP del router
+  ansible.builtin.include_tasks: relay.yml
+  loop: "{{ dhcp_relays }}"
+  loop_control:
+    loop_var: relay
+    label: "{{ relay.name }}"

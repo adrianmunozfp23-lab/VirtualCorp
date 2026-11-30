@@ -1,0 +1,43 @@
+// {{ ansible_managed }}
+{
+  "Dhcp4": {
+    "interfaces-config": {
+      "interfaces": [ "{{ kea_interface }}" ]
+    },
+    "lease-database": {
+      "type": "memfile",
+      "persist": true,
+      "lfc-interval": 3600
+    },
+    "valid-lifetime": {{ kea_valid_lifetime }},
+    "option-data": [
+      { "name": "domain-name", "data": "{{ kea_domain }}" },
+      { "name": "domain-name-servers", "data": "{{ kea_dns_servers | join(', ') }}" }
+    ],
+    "subnet4": [
+{% for s in kea_subnets %}
+      {
+        "id": {{ s.id }},
+        "subnet": "{{ s.subnet }}",
+        "user-context": { "name": "{{ s.name }}" },
+        "pools": [ { "pool": "{{ s.pool }}" } ],
+        "option-data": [
+          { "name": "routers", "data": "{{ s.gateway }}" }
+        ],
+        "reservations": [
+{% for r in s.reservations | default([]) %}
+          { "hw-address": "{{ r.mac | lower }}", "ip-address": "{{ r.ip }}", "hostname": "{{ r.hostname }}" }{{ "," if not loop.last }}
+{% endfor %}
+        ]
+      }{{ "," if not loop.last }}
+{% endfor %}
+    ],
+    "loggers": [
+      {
+        "name": "kea-dhcp4",
+        "output-options": [ { "output": "syslog" } ],
+        "severity": "INFO"
+      }
+    ]
+  }
+}

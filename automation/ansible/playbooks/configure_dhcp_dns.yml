@@ -1,0 +1,16 @@
+---
+- name: Servidor Kea DHCPv4 a dhcp01
+  hosts: dhcp
+  gather_facts: false
+  pre_tasks:
+    - name: Esperar que el contenidor creat per Terraform accepti SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 120
+  roles:
+    - kea_dhcp
+
+- name: Relays DHCP als routers RouterOS
+  hosts: routeros
+  gather_facts: false
+  roles:
+    - dhcp_relay
