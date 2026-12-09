@@ -59,3 +59,13 @@ deploy_dhcp: ## Desplega dhcp01 (Terraform) i configura Kea i els relays (Ansibl
 	cd $(TF_DIR) && terraform apply $(if $(TF_VARFILE),-var-file=terraform.local.tfvars)
 	cd automation/ansible && ansible-galaxy collection install -r requirements.yml
 	cd automation/ansible && ansible-playbook playbooks/configure_dhcp_dns.yml
+
+.PHONY: deploy_dns
+
+deploy_dns: ## Desplega dns01 (Terraform), actualitza les reserves Kea i configura BIND9 (Ansible)
+	cd $(TF_DIR) && terraform init -input=false
+	cd $(TF_DIR) && terraform plan -input=false -out=dns.tfplan $(if $(TF_VARFILE),-var-file=terraform.local.tfvars)
+	cd $(TF_DIR) && terraform apply -input=false dns.tfplan && rm -f dns.tfplan
+	cd automation/ansible && ansible-galaxy collection install -r requirements.yml
+	cd automation/ansible && ansible-inventory --graph proxmox_lxc
+	cd automation/ansible && ansible-playbook playbooks/configure_dhcp_dns.yml

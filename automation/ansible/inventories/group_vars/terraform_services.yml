@@ -1,0 +1,13 @@
+---
+# IP desitjada dels serveis Terraform configurats per DHCP (reserva Kea).
+# No és una IP estàtica del contenidor: Kea la lliura a la MAC de l'inventari generat.
+terraform_service_ip_assignments:
+  - hostname: dns01
+    ip_address: 10.17.0.137
+
+# Adreça d'administració: la de l'inventari generat (si Terraform la fixa)
+# o, si no, la de la llista anterior.
+ansible_host: >-
+  {{ terraform_service_ip_assignments
+     | selectattr('hostname', 'equalto', inventory_hostname)
+     | map(attribute='ip_address') | first }}

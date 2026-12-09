@@ -1,4 +1,37 @@
 ---
+- name: Construir les reserves dels serveis gestionats per Terraform
+  ansible.builtin.set_fact:
+    kea_terraform_reservations: "{{ kea_terraform_reservations | default([]) + [entry] }}"
+  vars:
+    svc: "{{ hostvars[item] }}"
+    ip_candidates: >-
+      {{ [svc.vcorp_ipv4_cidr.split('/')[0]] if svc.vcorp_ipv4_cidr is defined
+         else (svc.terraform_service_ip_assignments | default([])
+               | selectattr('hostname', 'equalto', svc.hostname | default(item))
+               | map(attribute='ip_address') | list) }}
+    entry:
+      hostname: "{{ svc.hostname | default(item) }}"
+      mac: "{{ svc.vcorp_mac_address | default('') }}"
+      network: "{{ svc.vcorp_network | default('') }}"
+      ips: "{{ ip_candidates }}"
+  loop: "{{ groups['terraform_services'] | default([]) | sort }}"
+
+- name: Validar MAC, xarxa i adreça única de cada servei Terraform
+  ansible.builtin.assert:
+    that:
+      - item.mac is match('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+      - item.network in (kea_subnets | map(attribute='name') | list)
+      - item.ips | length == 1
+      - item.ips[0] is ansible.utils.ipv4_address
+      - (item.ips[0] | ansible.utils.ipaddr((kea_subnets | selectattr('name', 'equalto', item.network) | first).subnet)) == item.ips[0]
+    fail_msg: >-
+      {{ item.hostname }}: cal una MAC, una xarxa existent i una única IP
+      (mac={{ item.mac }}, xarxa={{ item.network }}, ips={{ item.ips }})
+    quiet: true
+  loop: "{{ kea_terraform_reservations | default([]) }}"
+  loop_control:
+    label: "{{ item.hostname }}"
+
 - name: Instal·lar Kea DHCPv4
   ansible.builtin.apt:
     name: kea-dhcp4-server

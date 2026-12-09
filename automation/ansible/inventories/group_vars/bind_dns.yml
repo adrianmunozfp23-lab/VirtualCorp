@@ -1,0 +1,71 @@
+---
+# Dades DNS de la delegació 17 (adrianmunozfp23). Els registres amb "host" prenen
+# l'adreça de les reserves Kea (group_vars/kea_dhcp.yml) o de l'inventari Terraform;
+# "ip" només per a adreces fixes que Kea no lliura (passarel·les).
+bind_domain: adrianmunozfp23
+bind_ns_fqdn: "dns01.{{ bind_domain }}.lan."
+bind_hostmaster: "hostmaster.{{ bind_domain }}.lan."
+
+# Totes les xarxes de VirtualCorp de la delegació (plantes, DMZ, privada, túnel VPN)
+bind_trusted_networks:
+  - 10.17.0.0/16
+
+bind_forwarders:
+  - 8.8.8.8
+
+# Infraestructura amb adreça fixa (arrenca abans de DHCP)
+bind_static_hosts:
+  pve01: 10.17.0.133
+
+bind_zones:
+  - name: "{{ bind_domain }}.com"
+    serial: 2026120901
+    records:
+      - { name: websrv, host: websrv }
+      - { name: www, host: websrv }
+
+  - name: "{{ bind_domain }}.lan"
+    serial: 2026120901
+    records:
+      - { name: dns01, host: dns01 }
+      - { name: dhcp01, host: dhcp01 }
+      - { name: pve01, host: pve01 }
+      - { name: dbsrv, host: dbsrv }
+      - { name: infosrv, host: infosrv }
+      - { name: websrv, host: websrv }
+      - { name: gw-dmz, ip: 10.17.0.193 }
+      - { name: gw-privada, ip: 10.17.0.129 }
+    delegations: [planta00, planta01, planta02, planta03]
+
+  - name: "planta00.{{ bind_domain }}.lan"
+    serial: 2026120901
+    records:
+      - { name: gw, ip: 10.17.0.1 }
+      - { name: printer, host: printer0 }
+      - { name: expo1, host: expo1 }
+      - { name: expo2, host: expo2 }
+      - { name: expo3, host: expo3 }
+      - { name: expo4, host: expo4 }
+
+  - name: "planta01.{{ bind_domain }}.lan"
+    serial: 2026120901
+    records:
+      - { name: gw, ip: 10.17.1.1 }
+      - { name: printer, host: printer1 }
+
+  - name: "planta02.{{ bind_domain }}.lan"
+    serial: 2026120901
+    records:
+      - { name: gw, ip: 10.17.2.1 }
+      - { name: printer, host: printer2 }
+
+  # Direcció forma part de la planta 3 (xarxa 10.17.3.128/25)
+  - name: "planta03.{{ bind_domain }}.lan"
+    serial: 2026120901
+    records:
+      - { name: gw, ip: 10.17.3.1 }
+      - { name: printer, host: printer3 }
+      - { name: gw-direccio, ip: 10.17.3.129 }
+      - { name: direccio1, host: direccio1 }
+      - { name: direccio2, host: direccio2 }
+      - { name: direccio3, host: direccio3 }

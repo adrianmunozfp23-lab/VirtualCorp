@@ -2,11 +2,12 @@
 # Pla d'adreçament DHCP de la delegació 17 (font única per a Kea).
 # Les MAC són les de VirtualBox (NIC1 de cada màquina).
 kea_interface: eth0
-kea_domain: vcorp.local
+kea_domain: adrianmunozfp23.lan   # domini de cerca dels clients (zona BIND9)
 kea_dns_servers:
-  - 10.17.0.137            # dns01 (BIND9, activitat següent)
+  - 10.17.0.137            # dns01 (BIND9, reserva Kea per MAC)
 
-# Adreces fixes fora del DHCP: pve01 .133, dhcp01 .136, dns01 .137 (privada)
+# Adreces fixes fora del DHCP: pve01 .133, dhcp01 .136 (privada).
+# dns01 .137 i dhcp01 tenen reserva generada des de l'inventari Terraform (terraform_services).
 kea_subnets:
   - id: 1
     name: dmz
@@ -66,3 +67,7 @@ kea_subnets:
     subnet: 10.17.3.128/25
     gateway: 10.17.3.129
     pool: 10.17.3.150 - 10.17.3.254
+    reservations:
+      - { hostname: direccio1, mac: "08:00:27:37:48:64", ip: 10.17.3.130 }
+      - { hostname: direccio2, mac: "08:00:27:32:8E:7A", ip: 10.17.3.131 }
+      - { hostname: direccio3, mac: "08:00:27:53:ED:D1", ip: 10.17.3.132 }

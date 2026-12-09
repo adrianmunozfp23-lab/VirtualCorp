@@ -1,0 +1,22 @@
+; {{ ansible_managed }}
+; Zona {{ zone.name }} - incrementeu el serial (AAAAMMDDNN) quan canviïn les dades
+$TTL {{ zone.ttl | default(bind_default_ttl) }}
+$ORIGIN {{ zone.name }}.
+@   IN  SOA {{ bind_ns_fqdn }} {{ bind_hostmaster }} (
+        {{ zone.serial }} ; serial
+        {{ bind_soa_refresh }} ; refresh
+        {{ bind_soa_retry }} ; retry
+        {{ bind_soa_expire }} ; expire
+        {{ bind_soa_negative_ttl }} ) ; TTL negatiu
+@   IN  NS  {{ bind_ns_fqdn }}
+
+{% for r in zone.records %}
+{{ '%-16s' | format(r.name) }} IN  A   {{ r.ip if r.ip is defined else bind_host_ips[r.host] }}
+{% endfor %}
+{% if zone.delegations | default([]) %}
+
+; Subzones de planta (servides pel mateix dns01)
+{% for d in zone.delegations %}
+{{ '%-16s' | format(d) }} IN  NS  {{ bind_ns_fqdn }}
+{% endfor %}
+{% endif %}

@@ -1,0 +1,11 @@
+---
+# Recàrrega segura: named recarrega la configuració i les zones sense aturar-se
+- name: Recarregar BIND9
+  ansible.builtin.systemd_service:
+    name: "{{ bind_service }}"
+    state: reloaded
+
+- name: Recarregar nftables
+  ansible.builtin.systemd_service:
+    name: nftables
+    state: reloaded

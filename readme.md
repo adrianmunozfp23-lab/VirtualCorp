@@ -94,3 +94,135 @@ Sense NAT entre el túnel i les xarxes internes: els altres routers coneixen la 
 ### Proves realitzades
 
 Evidències a `docs/evidencies/ansible_start_stop.txt` i `docs/evidencies/vpn_validacio.txt`: segona execució dels playbooks sense canvis, handshake del peer, ping al túnel i a cada xarxa autoritzada, SSH a `10.17.10.1` pel túnel, Internet directe (túnel dividit), desactivar/reactivar el túnel i persistència després de reiniciar mikrotik0.
+
+## Activitat DNS: BIND9 a dns01
+
+Desplegament complet: `make deploy_dns` (Terraform crea `dns01` i l'inventari; Ansible
+actualitza les reserves Kea i configura BIND9). Detalls de Terraform a
+`infrastructure/terraform/proxmox/README.md`.
+
+### Flux i fitxers
+
+| Element | Fitxer |
+| --- | --- |
+| Contenidor `dns01` (CT 202, IPv4 per DHCP, MAC `02:00:00:00:00:89`) | `infrastructure/terraform/proxmox/main.tf` |
+| Inventari generat (grups `proxmox_lxc`, `terraform_services`, `kea_dhcp`, `bind_dns`) | `automation/ansible/inventories/proxmox_lxc.yml` (no versionat) |
+| IP desitjada dels serveis DHCP (`dns01` → `10.17.0.137`) | `automation/ansible/inventories/group_vars/terraform_services.yml` |
+| Pla d'adreçament i reserves Kea | `automation/ansible/inventories/group_vars/kea_dhcp.yml` |
+| Dades DNS (zones i registres) | `automation/ansible/inventories/group_vars/bind_dns.yml` |
+| Rol BIND9 | `automation/ansible/roles/bind_dns/` |
+| Playbook | `automation/ansible/playbooks/configure_dhcp_dns.yml` (plays `kea_dhcp`, `routeros`, `bind_dns`) |
+
+`ansible.cfg` carrega tot el directori `inventories/` (`lab.yml` + `proxmox_lxc.yml`).
+
+1. `terraform apply` crea `dns01` i escriu l'inventari amb la MAC llegida del recurs.
+2. El rol `kea_dhcp` llegeix el grup `terraform_services`: per a cada host pren la MAC i la
+   xarxa, i l'adreça de `vcorp_ipv4_cidr` o, si no n'hi ha, de `terraform_service_ip_assignments`.
+   Valida (assert) que hi ha MAC vàlida, xarxa existent i **una única** IP dins del subnet, i
+   afegeix la reserva al subnet `privada` (fora del pool `.160-.190`). Kea només es reinicia si
+   el fitxer canvia (handler), per això una segona execució dona `changed=0`.
+3. Si `dns01` va arrencar abans que existís la reserva, el playbook ho detecta (no respon a
+   `10.17.0.137`) i el reinicia amb `pct reboot` perquè demani de nou el lease.
+4. El rol `bind_dns` instal·la i configura BIND9.
+
+### Disseny del rol `bind_dns`
+
+```
+roles/bind_dns/
+  defaults/main.yml          paquets, rutes, valors SOA/TTL, forwarders
+  tasks/main.yml             instal·lació, plantilles validades, servei
+  tasks/addresses.yml        mapa nom -> IP a partir de les reserves Kea i de l'inventari Terraform
+  tasks/firewall.yml         nftables (port 53 només per a xarxes de confiança)
+  handlers/main.yml          recàrrega de named i de nftables
+  templates/named.conf.options.j2   opcions globals (ACL, recursió, forwarders, logs)
+  templates/named.conf.local.j2     declaració de les zones
+  templates/db.zone.j2              una plantilla per a totes les zones
+```
+
+* **Separació opcions / zones / dades.** `named.conf.options` (global), `named.conf.local`
+  (llista de zones) i `/etc/bind/zones/db.<zona>` (dades). Les dades són a
+  `group_vars/bind_dns.yml`; un canvi de registre només reescriu aquell fitxer de zona.
+* **Coherència amb DHCP.** Els registres no repeteixen IPs: `host: printer2` es resol amb la
+  reserva de `kea_dhcp.yml`, i `dns01`/`dhcp01` amb l'inventari Terraform. Si es canvia una
+  reserva, el registre DNS canvia a la mateixa execució. Només les passarel·les i `pve01`
+  (infraestructura amb adreça fixa que arrenca abans de DHCP) porten `ip:` explícita.
+  Si un registre apunta a un host sense adreça, el rol s'atura (assert).
+* **Validació abans d'aplicar.** Cada zona es genera amb `validate: named-checkzone -k fail`,
+  cada fitxer de configuració amb `validate: named-checkconf`, i després `named-checkconf -z`
+  valida el conjunt. Si una validació falla, el fitxer en producció no es toca.
+* **Recàrrega segura.** El handler fa `systemctl reload named` (equivalent a `rndc reload`):
+  recarrega configuració i zones sense aturar el servei; només s'executa si hi ha canvis.
+* **Permisos.** `/etc/bind/zones` `root:bind 0750`; zones `root:bind 0640` (named les llegeix,
+  no les pot modificar).
+* **Logs.** Canal syslog amb categories `default` i `security` (consultes denegades):
+  `journalctl -u named`.
+* **Bootstrap.** Kea anuncia `10.17.0.137` (el mateix `dns01`) com a DNS, i en la primera
+  execució encara no hi ha BIND9: el rol posa temporalment el reenviador a `resolv.conf` per
+  fer `apt` i, quan BIND9 funciona, torna a `127.0.0.1`.
+
+### Zones i noms (delegació 17 = `adrianmunozfp23`)
+
+| Zona | Registres A |
+| --- | --- |
+| `adrianmunozfp23.com` (DMZ) | `websrv`, `www` → 10.17.0.197 |
+| `adrianmunozfp23.lan` | `dns01` .137, `dhcp01` .136, `pve01` .133, `dbsrv` .134, `infosrv` .135, `websrv` .197, `gw-dmz` .193, `gw-privada` .129 |
+| `planta00.adrianmunozfp23.lan` | `gw` 10.17.0.1, `printer` 10.17.0.65, `expo1..4` 10.17.0.33-36 |
+| `planta01.adrianmunozfp23.lan` | `gw` 10.17.1.1, `printer` 10.17.1.65 |
+| `planta02.adrianmunozfp23.lan` | `gw` 10.17.2.1, `printer` 10.17.2.65 |
+| `planta03.adrianmunozfp23.lan` | `gw` 10.17.3.1, `printer` 10.17.3.65, `gw-direccio` 10.17.3.129, `direccio1..3` 10.17.3.130-132 |
+
+**Direcció** forma part de la planta 3: els seus equips es publiquen a la subzona `planta03`
+com `direccio1`, `direccio2` i `direccio3`. Per tenir noms estables s'han afegit reserves Kea
+(10.17.3.130-132, fora del pool `.150-.254`); la passarel·la de la seva xarxa és `gw-direccio`.
+El servidor web de la DMZ es publica a `adrianmunozfp23.com` i també a la zona interna.
+
+Les quatre subzones de planta són zones independents al mateix `dns01`; la zona pare
+`adrianmunozfp23.lan` hi té registres `NS` de delegació perquè la jerarquia sigui coherent si
+algun dia se serveixen des d'un altre servidor. Kea anuncia `adrianmunozfp23.lan` com a domini
+de cerca.
+
+### SOA i TTL
+
+`$TTL 3600` (1 h): els canvis es propaguen en poc temps sense multiplicar les consultes.
+SOA: `refresh 3600`, `retry 900`, `expire 1209600` (2 setmanes, valor habitual) i TTL negatiu
+`300` (un nom que encara no existeix no queda en memòria cau gaire temps). El serial té format
+`AAAAMMDDNN` i és una dada de `bind_dns.yml`: s'ha d'incrementar quan canvien els registres.
+No es genera amb la data de cada execució perquè el rol deixaria de ser idempotent.
+
+### Seguretat i resolució externa
+
+* `acl vcorp_trusted { localhost; 10.17.0.0/16; }`: plantes, DMZ, xarxa privada i túnel VPN.
+* `allow-query`, `allow-query-cache` i `allow-recursion` limitats a aquesta ACL: no és un
+  resolvedor obert. Escolta UDP i TCP 53 a `10.17.0.137` i `127.0.0.1`; IPv6 desactivat.
+* Dominis externs: `forwarders { 8.8.8.8; }; forward only;`. Els clients només consulten
+  `10.17.0.137`; és BIND9 qui reenvia. `dnssec-validation auto`.
+* Transferències de zona: `allow-transfer { none; }` (no hi ha secundaris) i `allow-update
+  { none; }`. Si s'afegís un secundari, s'autoritzaria per clau TSIG, no per IP.
+* `version none` i `hostname none`: no es revela la versió de BIND.
+* Tallafoc (defensa en profunditat): nftables al contenidor descarta el port 53 UDP/TCP que no
+  ve de `10.17.0.0/16` ni de loopback, i tot el DNS per IPv6. Fitxer validat amb `nft -c`.
+
+**Funció autoritativa i recursiva al mateix servidor.** La pràctica recomanada és separar-les
+(un autoritatiu sense recursió i un resolvedor intern). Aquí `dns01` només és accessible des
+de les xarxes internes i les zones són privades, de manera que el risc de servir-les juntes
+(enverinament de memòria cau de zones pròpies, resolvedor obert) queda cobert per l'ACL i el
+tallafoc. Si `adrianmunozfp23.com` s'hagués de publicar a Internet, caldria un autoritatiu a la
+DMZ sense recursió (o una `view` externa) separat del resolvedor intern.
+
+### Proves realitzades
+
+Evidències a `docs/evidencies/dns_validacio.txt`:
+
+* Terraform: `dns01` i `local_file` a l'estat; inventari amb la MAC del recurs.
+* Kea: reserva `02:00:00:00:00:89` → `10.17.0.137`, lease i renovació (reinici del CT)
+  conservant l'adreça; segona execució `changed=0`.
+* `named-checkconf -z` carrega les 6 zones; `named` actiu i habilitat.
+* SOA i NS de cada zona amb flag `aa`; registres A de servidors, impressores i Direcció.
+* `example.com` resolt pel reenviador (sense `aa`, `SERVER: 10.17.0.137`); AXFR denegat.
+* Recursió tancada: des d'una IP fora de `10.17.0.0/16` el tallafoc descarta la consulta i,
+  sense tallafoc, BIND9 respon `REFUSED`.
+* Un client per segment (planta 0-3, Direcció, DMZ, privada) rep `nameserver 10.17.0.137` i
+  resol un servidor intern, la impressora de la seva planta, `websrv` de la DMZ i un domini
+  extern.
+* Reinici de `dns01`: BIND9 torna a arrencar i respon.
+* Segona execució: `terraform plan` sense canvis i playbook amb `changed=0`.

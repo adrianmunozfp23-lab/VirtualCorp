@@ -63,6 +63,8 @@ inventory/local.*
 inventory/generated/
 inventories/local/
 inventories/generated/
+# Inventari de serveis generat per Terraform (local_file)
+automation/ansible/inventories/proxmox_lxc.yml
 
 # Variables locals i secrets
 vault-password-file

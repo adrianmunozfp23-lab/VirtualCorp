@@ -1,0 +1,32 @@
+---
+# Construeix el mapa nom -> IP a partir de les mateixes dades que fa servir Kea,
+# perquè DNS i reserves DHCP no es puguin desincronitzar.
+- name: Reserves estàtiques definides per a Kea
+  ansible.builtin.set_fact:
+    bind_host_ips: >-
+      {{ bind_static_hosts | combine(
+           hostvars[groups['kea_dhcp'][0]].kea_subnets
+           | map(attribute='reservations', default=[]) | flatten
+           | items2dict(key_name='hostname', value_name='ip')) }}
+
+- name: Reserves dels serveis gestionats per Terraform
+  ansible.builtin.set_fact:
+    bind_host_ips: "{{ bind_host_ips | combine({svc.hostname | default(item): svc_ip}) }}"
+  vars:
+    svc: "{{ hostvars[item] }}"
+    svc_ip: >-
+      {{ svc.vcorp_ipv4_cidr.split('/')[0] if svc.vcorp_ipv4_cidr is defined
+         else (svc.terraform_service_ip_assignments
+               | selectattr('hostname', 'equalto', svc.hostname | default(item))
+               | map(attribute='ip_address') | first) }}
+  loop: "{{ groups['terraform_services'] | sort }}"
+
+- name: Comprovar que cada registre té una adreça coneguda
+  ansible.builtin.assert:
+    that:
+      - (item.1.ip if item.1.ip is defined else bind_host_ips.get(item.1.host, '')) is ansible.utils.ipv4_address
+    fail_msg: "{{ item.1.name }}.{{ item.0.name }}: host '{{ item.1.host | default('') }}' sense adreça"
+    quiet: true
+  loop: "{{ bind_zones | subelements('records') }}"
+  loop_control:
+    label: "{{ item.1.name }}.{{ item.0.name }}"

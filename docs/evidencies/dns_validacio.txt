@@ -1,0 +1,219 @@
+# Validació activitat DNS - delegació 17 (adrianmunozfp23) - 2026-12-09 19:58
+
+## 1. Terraform: dns01 i inventari generat
+local_file.ansible_inventory
+proxmox_virtual_environment_container.dhcp01
+proxmox_virtual_environment_container.dns01
+dhcp01_address = "10.17.0.136/26"
+dns01_mac_address = "02:00:00:00:00:89"
+
+$ ansible-inventory --graph proxmox_lxc
+@proxmox_lxc:
+  |--@bind_dns:
+  |  |--dns01
+  |--@kea_dhcp:
+  |  |--dhcp01
+  |--@terraform_services:
+  |  |--dhcp01
+  |  |--dns01
+$ ansible-inventory --host dns01 (extracte)
+    "hostname": "dns01",
+            "hostname": "dns01",
+    "vcorp_mac_address": "02:00:00:00:00:89",
+    "vcorp_network": "privada",
+    "vcorp_vmid": 202,
+
+## 2. Lease Kea de dns01 (MAC fixa 02:00:00:00:00:89)
+          { "hw-address": "02:00:00:00:00:89", "ip-address": "10.17.0.137", "hostname": "dns01" }
+10.17.0.137,02:00:00:00:00:89,,3600,1796845908,dns01
+10.17.0.137,02:00:00:00:00:89,,3600,1796845908,dns01
+      { "name": "domain-name", "data": "adrianmunozfp23.lan" },
+      { "name": "domain-name-servers", "data": "10.17.0.137" }
+eth0@if5         UP             10.17.0.137/26 
+
+## 3. Validació de BIND9 a dns01
+$ named-checkconf -z
+zone adrianmunozfp23.com/IN: loaded serial 2026120901
+zone adrianmunozfp23.lan/IN: loaded serial 2026120901
+zone planta00.adrianmunozfp23.lan/IN: loaded serial 2026120901
+zone planta01.adrianmunozfp23.lan/IN: loaded serial 2026120901
+zone planta02.adrianmunozfp23.lan/IN: loaded serial 2026120901
+zone planta03.adrianmunozfp23.lan/IN: loaded serial 2026120901
+named: active / enabled
+udp 10.17.0.137:53
+udp 127.0.0.1:53
+tcp 10.17.0.137:53
+tcp 127.0.0.1:53
+total 24
+-rw-r----- 1 root bind 456 Dec  9 18:56 db.adrianmunozfp23.com
+-rw-r----- 1 root bind 936 Dec  9 18:56 db.adrianmunozfp23.lan
+-rw-r----- 1 root bind 615 Dec  9 18:56 db.planta00.adrianmunozfp23.lan
+-rw-r----- 1 root bind 471 Dec  9 18:56 db.planta01.adrianmunozfp23.lan
+-rw-r----- 1 root bind 471 Dec  9 18:56 db.planta02.adrianmunozfp23.lan
+-rw-r----- 1 root bind 619 Dec  9 18:56 db.planta03.adrianmunozfp23.lan
+
+## 4. SOA i NS de cada zona (flag aa = resposta autoritativa)
+$ dig @10.17.0.137 adrianmunozfp23.com SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+adrianmunozfp23.com.	3600	IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+adrianmunozfp23.com.	3600	IN	NS	dns01.adrianmunozfp23.lan.
+$ dig @10.17.0.137 adrianmunozfp23.lan SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+adrianmunozfp23.lan.	3600	IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+adrianmunozfp23.lan.	3600	IN	NS	dns01.adrianmunozfp23.lan.
+$ dig @10.17.0.137 planta00.adrianmunozfp23.lan SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+planta00.adrianmunozfp23.lan. 3600 IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+planta00.adrianmunozfp23.lan. 3600 IN	NS	dns01.adrianmunozfp23.lan.
+$ dig @10.17.0.137 planta01.adrianmunozfp23.lan SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+planta01.adrianmunozfp23.lan. 3600 IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+planta01.adrianmunozfp23.lan. 3600 IN	NS	dns01.adrianmunozfp23.lan.
+$ dig @10.17.0.137 planta02.adrianmunozfp23.lan SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+planta02.adrianmunozfp23.lan. 3600 IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+planta02.adrianmunozfp23.lan. 3600 IN	NS	dns01.adrianmunozfp23.lan.
+$ dig @10.17.0.137 planta03.adrianmunozfp23.lan SOA / NS
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+planta03.adrianmunozfp23.lan. 3600 IN	SOA	dns01.adrianmunozfp23.lan. hostmaster.adrianmunozfp23.lan. 2026120901 3600 900 1209600 300
+planta03.adrianmunozfp23.lan. 3600 IN	NS	dns01.adrianmunozfp23.lan.
+
+## 5. Registres A
+websrv.adrianmunozfp23.com               -> 10.17.0.197
+www.adrianmunozfp23.com                  -> 10.17.0.197
+dns01.adrianmunozfp23.lan                -> 10.17.0.137
+dhcp01.adrianmunozfp23.lan               -> 10.17.0.136
+pve01.adrianmunozfp23.lan                -> 10.17.0.133
+dbsrv.adrianmunozfp23.lan                -> 10.17.0.134
+infosrv.adrianmunozfp23.lan              -> 10.17.0.135
+websrv.adrianmunozfp23.lan               -> 10.17.0.197
+printer.planta00.adrianmunozfp23.lan     -> 10.17.0.65
+expo1.planta00.adrianmunozfp23.lan       -> 10.17.0.33
+printer.planta01.adrianmunozfp23.lan     -> 10.17.1.65
+printer.planta02.adrianmunozfp23.lan     -> 10.17.2.65
+printer.planta03.adrianmunozfp23.lan     -> 10.17.3.65
+direccio1.planta03.adrianmunozfp23.lan   -> 10.17.3.130
+gw-direccio.planta03.adrianmunozfp23.lan -> 10.17.3.129
+
+## 6. Domini extern pel reenviador (sense flag aa)
+;; flags: qr rd ra ad; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+example.com.		300	IN	A	104.20.23.154
+example.com.		300	IN	A	172.66.147.243
+;; SERVER: 10.17.0.137#53(10.17.0.137) (UDP)
+
+## 7. Transferència de zona denegada
+; <<>> DiG 9.20.24-1ubuntu0.5-Ubuntu <<>> @10.17.0.137 adrianmunozfp23.lan AXFR
+; (1 server found)
+;; global options: +cmd
+; Transfer failed.
+
+## 8. Recursió tancada per a xarxes no autoritzades
+(prova: IP temporal 172.16.99.10, fora de 10.17.0.0/16, afegida a dhcp01)
+### 8a. Amb nftables actiu: el port 53 es descarta
+;; communications error to 10.17.0.137#53: timed out
+;; no servers could be reached
+		udp dport 53 ip saddr != @trusted4 counter packets 1 bytes 80 drop
+### 8b. Sense nftables (només ACL de BIND9): consulta denegada
+;; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 2033
+;; flags: qr rd; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1
+; EDNS: version: 0, flags:; udp: 1232
+;; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 23557
+table inet vcorp_dns
+security: info: client @0x7ce6f298bc00 172.16.99.10#33968 (example.com): query (cache) 'example.com/A/IN' denied (allow-query-cache did not match)
+security: info: client @0x7ce6f298bc00 172.16.99.10#37329 (dbsrv.adrianmunozfp23.lan): query 'dbsrv.adrianmunozfp23.lan/A/IN' denied
+### 8c. Mateixa consulta des d'una IP autoritzada (10.17.0.136)
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 13243
+;; SERVER: 10.17.0.137#53(10.17.0.137) (UDP)
+
+## 9. Clients de cada segment (resolvedor del sistema, getent; arrencats d'un en un)
+# planta00=conserge1, planta01=pc1-01, planta02=pc2-01, planta03=pc3-01, direccio=direccio1, DMZ=websrv, privada=dbsrv
+### conserge1 (MAC 08:00:27:2f:9c:9e) -> 10.17.0.100
+conserge1
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta00.adrianmunozfp23.lan -> 10.17.0.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 172.66.147.243
+### pc1-01 (MAC 08:00:27:1b:21:aa) -> 10.17.1.100
+pc1-01
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta01.adrianmunozfp23.lan -> 10.17.1.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 104.20.23.154
+### pc2-01 (MAC 08:00:27:a5:55:f2) -> 10.17.2.100
+pc2-01
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta02.adrianmunozfp23.lan -> 10.17.2.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 172.66.147.243
+### pc3-01 (MAC 08:00:27:23:15:09) -> 10.17.3.100
+pc3-01
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta03.adrianmunozfp23.lan -> 10.17.3.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 104.20.23.154
+### direccio1 (MAC 08:00:27:37:48:64) -> 10.17.3.130
+direccio1
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta03.adrianmunozfp23.lan -> 10.17.3.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 172.66.147.243
+### websrv (MAC 08:00:27:bc:e9:36) -> 10.17.0.197
+websrv
+nameserver 10.17.0.137
+domain adrianmunozfp23.lan
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+printer.planta00.adrianmunozfp23.lan -> 10.17.0.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 172.66.147.243
+### dbsrv (MAC 08:00:27:64:b7:0c) -> 10.17.0.134
+dbsrv
+domain adrianmunozfp23.lan
+nameserver 10.17.0.137
+dbsrv.adrianmunozfp23.lan            -> 10.17.0.134
+infosrv.adrianmunozfp23.lan          -> 10.17.0.135
+printer.planta00.adrianmunozfp23.lan -> 10.17.0.65
+websrv.adrianmunozfp23.com           -> 10.17.0.197
+example.com                          -> 172.66.147.243
+
+## 10. Reinici de dns01 (renovació del lease i arrencada de BIND9)
+$ pct reboot 202
+status: running
+eth0@if6         UP             10.17.0.137/26 
+active
+active
+up 0 minutes
+10.17.0.137,02:00:00:00:00:89,1796846413,dns01
+$ dig @10.17.0.137 dbsrv.adrianmunozfp23.lan +short
+10.17.0.134
+$ dig @10.17.0.137 example.com +short
+104.20.23.154
+172.66.147.243
+
+## 11. Segona execució (idempotència)
+$ terraform plan
+No changes. Your infrastructure matches the configuration.
+$ ansible-playbook playbooks/configure_dhcp_dns.yml (PLAY RECAP)
+PLAY RECAP *********************************************************************
+dhcp01                     : ok=7    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+dns01                      : ok=16   changed=0    unreachable=0    failed=0    skipped=3    rescued=0    ignored=0   
+mikrotik0                  : ok=4    changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+mikrotik1                  : ok=2    changed=0    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   
+mikrotik2                  : ok=4    changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+mikrotik3                  : ok=4    changed=0    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   

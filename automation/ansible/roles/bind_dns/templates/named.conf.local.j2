@@ -1,0 +1,11 @@
+// {{ ansible_managed }}
+// Zones autoritatives de VirtualCorp (dades a {{ bind_zone_dir }})
+
+{% for zone in bind_zones %}
+zone "{{ zone.name }}" {
+    type primary;
+    file "{{ bind_zone_dir }}/db.{{ zone.name }}";
+    allow-transfer { none; };
+};
+
+{% endfor %}

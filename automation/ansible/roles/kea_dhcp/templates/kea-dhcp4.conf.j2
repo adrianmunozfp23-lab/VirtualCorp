@@ -25,7 +25,14 @@
           { "name": "routers", "data": "{{ s.gateway }}" }
         ],
         "reservations": [
+{% set res = [] %}
 {% for r in s.reservations | default([]) %}
+{%   set _ = res.append({'hostname': r.hostname, 'mac': r.mac, 'ip': r.ip}) %}
+{% endfor %}
+{% for t in kea_terraform_reservations | default([]) if t.network == s.name %}
+{%   set _ = res.append({'hostname': t.hostname, 'mac': t.mac, 'ip': t.ips[0]}) %}
+{% endfor %}
+{% for r in res %}
           { "hw-address": "{{ r.mac | lower }}", "ip-address": "{{ r.ip }}", "hostname": "{{ r.hostname }}" }{{ "," if not loop.last }}
 {% endfor %}
         ]

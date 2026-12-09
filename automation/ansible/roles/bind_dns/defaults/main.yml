@@ -1,0 +1,32 @@
+---
+bind_packages:
+  - bind9
+  - bind9-utils
+  - bind9-dnsutils
+bind_service: named
+bind_conf_dir: /etc/bind
+bind_zone_dir: /etc/bind/zones
+
+# Clients de confiança (únics que poden consultar i fer recursió)
+bind_trusted_networks: []
+# Resolvedor extern per a dominis que no són locals
+bind_forwarders:
+  - 8.8.8.8
+
+# Servidor de noms de totes les zones (FQDN amb punt final)
+bind_ns_fqdn: ""
+bind_hostmaster: ""
+
+# Valors SOA/TTL per defecte (segons)
+bind_default_ttl: 3600
+bind_soa_refresh: 3600
+bind_soa_retry: 900
+bind_soa_expire: 1209600
+bind_soa_negative_ttl: 300
+
+# Adreces fixes que no surten de Kea (infraestructura, passarel·les)
+bind_static_hosts: {}
+# Zones: [{name, serial, records: [{name, host|ip}], delegations: [noms]}]
+bind_zones: []
+
+bind_firewall_enabled: true

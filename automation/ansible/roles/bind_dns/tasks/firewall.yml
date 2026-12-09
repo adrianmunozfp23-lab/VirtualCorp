@@ -1,0 +1,22 @@
+---
+# Port 53 només per a les xarxes de confiança (defensa en profunditat a més de les ACL)
+- name: Instal·lar nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Regles nftables del servei DNS
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nft -c -f %s
+  notify: Recarregar nftables
+
+- name: Habilitar nftables
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: started

@@ -1,0 +1,9 @@
+---
+# Connexió als contenidors LXC de pve01 (creats per Terraform)
+ansible_user: root
+ansible_ssh_private_key_file: "{{ lookup('env', 'HOME') }}/.ssh/vcorp_sysadmin"
+# Terraform pot recrear un contenidor: s'accepta la clau de host nova només la primera vegada
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
+
+# Node Proxmox que allotja els contenidors (per reiniciar-los amb pct)
+vcorp_proxmox_host: 10.17.0.133

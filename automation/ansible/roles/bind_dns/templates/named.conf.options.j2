@@ -1,0 +1,52 @@
+// {{ ansible_managed }}
+// Opcions globals de BIND9 (dns01). Les zones són a named.conf.local.
+
+acl vcorp_trusted {
+    localhost;
+{% for net in bind_trusted_networks %}
+    {{ net }};
+{% endfor %}
+};
+
+options {
+    directory "/var/cache/bind";
+
+    listen-on port 53 { any; };
+    listen-on-v6 { none; };
+
+    // Només clients de VirtualCorp: ni consultes ni recursió per a altres xarxes
+    allow-query       { vcorp_trusted; };
+    allow-query-cache { vcorp_trusted; };
+    recursion yes;
+    allow-recursion   { vcorp_trusted; };
+
+    // Sense servidors secundaris: cap transferència ni actualització dinàmica
+    allow-transfer { none; };
+    allow-update   { none; };
+    notify no;
+
+    // Dominis externs: només a través del reenviador corporatiu
+    forwarders {
+{% for fwd in bind_forwarders %}
+        {{ fwd }};
+{% endfor %}
+    };
+    forward only;
+
+    dnssec-validation auto;
+    version none;
+    hostname none;
+    minimal-responses yes;
+};
+
+logging {
+    channel vcorp_syslog {
+        syslog daemon;
+        severity info;
+        print-category yes;
+        print-severity yes;
+    };
+    category default  { vcorp_syslog; };
+    category security { vcorp_syslog; };
+    category lame-servers { null; };
+};
