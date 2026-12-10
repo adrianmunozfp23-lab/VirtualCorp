@@ -5,3 +5,7 @@ kea_valid_lifetime: 3600
 kea_domain: vcorp.local
 kea_dns_servers: []
 kea_subnets: []
+# En arrencar el contenidor, Kea pot iniciar-se abans que la interfície estigui activa:
+# es reintenta obrir els sockets (60 intents cada 2 s) en lloc de quedar-se sense escoltar.
+kea_socket_max_retries: 60
+kea_socket_retry_wait_ms: 2000

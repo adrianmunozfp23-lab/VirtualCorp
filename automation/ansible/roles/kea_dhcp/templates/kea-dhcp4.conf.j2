@@ -2,7 +2,9 @@
 {
   "Dhcp4": {
     "interfaces-config": {
-      "interfaces": [ "{{ kea_interface }}" ]
+      "interfaces": [ "{{ kea_interface }}" ],
+      "service-sockets-max-retries": {{ kea_socket_max_retries }},
+      "service-sockets-retry-wait-time": {{ kea_socket_retry_wait_ms }}
     },
     "lease-database": {
       "type": "memfile",

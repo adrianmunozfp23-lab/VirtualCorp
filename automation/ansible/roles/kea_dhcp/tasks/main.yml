@@ -61,3 +61,12 @@
 - name: Comprovar que Kea està actiu
   ansible.builtin.command: systemctl is-active kea-dhcp4-server
   changed_when: false
+
+# "active" no és suficient: Kea pot estar actiu sense cap socket obert
+- name: Comprovar que Kea escolta al port DHCP (UDP 67)
+  ansible.builtin.command: ss -Hlun sport = :67
+  register: kea_listen
+  changed_when: false
+  until: kea_listen.stdout | length > 0
+  retries: 10
+  delay: 2

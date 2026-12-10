@@ -121,6 +121,9 @@ actualitza les reserves Kea i configura BIND9). Detalls de Terraform a
    Valida (assert) que hi ha MAC vàlida, xarxa existent i **una única** IP dins del subnet, i
    afegeix la reserva al subnet `privada` (fora del pool `.160-.190`). Kea només es reinicia si
    el fitxer canvia (handler), per això una segona execució dona `changed=0`.
+   En arrencar `dhcp01`, Kea pot iniciar-se abans que `eth0` estigui activa: la configuració
+   reintenta obrir els sockets (`service-sockets-max-retries`, 60 intents cada 2 s) i el rol
+   comprova que Kea escolta realment a UDP 67, no només que el servei està actiu.
 3. Si `dns01` va arrencar abans que existís la reserva, el playbook ho detecta (no respon a
    `10.17.0.137`) i el reinicia amb `pct reboot` perquè demani de nou el lease.
 4. El rol `bind_dns` instal·la i configura BIND9.

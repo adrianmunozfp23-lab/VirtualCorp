@@ -117,7 +117,7 @@ Solo `mikrotik0` tiene una NIC en modo NAT (salida a Internet). Salvo `pve01`, l
 6. **RAM de pve01:** 6 GB en lugar de 8 GB, para dejar margen a los routers.
 7. **Consergería:** se despliega con el template Debian Desktop (el enunciado de la actividad 2 se lo asigna), aunque el enunciado general habla de equipos Windows.
 8. **Número de PCs de usuario:** el enunciado dice "diversos"; se ha desplegado un PC por planta y tres de dirección.
-9. **Contraseñas de los routers:** `router_base.sh` fija una contraseña de laboratorio heredada de la actividad 1 (mejora pendiente: eliminarla).
+9. **Contraseñas de los routers:** `router_base.sh` fijaba una contraseña de laboratorio heredada de la actividad 1. Ahora se genera una aleatoria en `artifacts/secrets/routeros.pass` (permisos 600, ignorado por Git) la primera vez que se despliegan los routers.
 10. **Redes duplicadas en los routers.** `router_base.sh` conecta la NIC 1 y la NIC 2 a la misma red en los routers sin NAT. Es un comportamiento heredado de la actividad 1 que no afecta al funcionamiento.
 
 ## 10. Diseño de red

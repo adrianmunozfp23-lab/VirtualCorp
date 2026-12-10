@@ -132,6 +132,12 @@ create_router_template() {
     # PROVISION ROUTEROS
     # =========================
 
+    local ros_pass
+    ros_pass="$(routeros_password)" && [[ -n "$ros_pass" ]] || {
+        log_err "No s'ha pogut generar la contrasenya de RouterOS."
+        return 1
+    }
+
     log_info "Configuring RouterOS users + SSH"
 
     ssh \
@@ -145,10 +151,10 @@ create_router_template() {
 /ip ssh set password-authentication=yes
 
 # create sysadmin user
-/user add name=sysadmin group=full password="Asdqwe!23" comment="sysadmin user" disabled=no
+/user add name=sysadmin group=full password="$ros_pass" comment="sysadmin user" disabled=no
 
 # create vcorp_auditor user
-/user add name=vcorp_auditor group=full password="Asdqwe!23" comment="sysadmin user" disabled=no
+/user add name=vcorp_auditor group=full password="$ros_pass" comment="sysadmin user" disabled=no
 
 EOF
 
@@ -507,20 +513,26 @@ bootstrap_routeros() {
     # Crear usuari sysadmin
     # -----------------------------------------------------
 
+    local ros_pass
+    ros_pass="$(routeros_password)" && [[ -n "$ros_pass" ]] || {
+        log_err "No s'ha pogut generar la contrasenya de RouterOS."
+        return 1
+    }
+
     log_info "Configurant usuari sysadmin"
 
     ssh \
         -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
         -p "$ssh_port" \
-        admin@127.0.0.1 <<'EOF'
+        admin@127.0.0.1 <<EOF
 
 /ip service enable ssh
 /ip ssh set password-authentication=yes
-/user add name=sysadmin group=full password="Asdqwe!23" comment="sysadmin user" disabled=no
+/user add name=sysadmin group=full password="$ros_pass" comment="sysadmin user" disabled=no
 
 # create vcorp_auditor user
-/user add name=vcorp_auditor group=full password="Asdqwe!23" comment="sysadmin user" disabled=no
+/user add name=vcorp_auditor group=full password="$ros_pass" comment="sysadmin user" disabled=no
 
 
 EOF

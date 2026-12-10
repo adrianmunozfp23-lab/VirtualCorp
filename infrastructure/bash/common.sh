@@ -192,3 +192,13 @@ sysadmin_hash() {
     fi
     openssl passwd -6 "$(<"$SECRETS_DIR/sysadmin.pass")"
 }
+
+# Contrasenya aleatòria dels usuaris de RouterOS (només consola/emergència; SSH amb clau). No va a Git.
+routeros_password() {
+    local file="$SECRETS_DIR/routeros.pass"
+    if [[ ! -s "$file" ]]; then
+        mkdir -p "$SECRETS_DIR" || return 1
+        (umask 077 && openssl rand -hex 16 > "$file") || return 1
+    fi
+    cat "$file"
+}
