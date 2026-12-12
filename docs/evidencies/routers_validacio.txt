@@ -1,0 +1,371 @@
+Actividad 1 - Validación de los routers MikroTik (delegación 17, 10.17.0.0/16)
+Fecha: 2026-12-12. Routers arrancados con VBoxManage startvm --type headless.
+
+Acceso: mikrotik0 por 127.0.0.1:2200 (reenvío NAT de VirtualBox); mikrotik1..3
+por el túnel WireGuard (cliente 10.17.10.2), ya que su NIC1 queda en la red interna.
+
+RESUMEN
+| Prueba                                 | mikrotik0 | mikrotik1 | mikrotik2 | mikrotik3 |
+|----------------------------------------|-----------|-----------|-----------|-----------|
+| Ping a los otros tres routers (3/3)    | OK        | OK        | OK        | OK        |
+| Ping a IP pública 1.1.1.1 (3/3)        | OK        | OK        | OK        | OK        |
+| Resolución de nombres (google.com)     | OK        | no (*)    | no (*)    | no (*)    |
+| SSH con clave personal (sysadmin)      | OK        | OK        | OK        | OK        |
+| Clave del profesor instalada (huella)  | OK        | OK        | OK        | OK        |
+| Configuración tras reiniciar           | OK        | OK        | OK        | OK        |
+
+(*) mikrotik0 recibe el DNS de VirtualBox por DHCP en ether1 (10.0.2.3). mikrotik1..3 no
+tienen ningún servidor DNS configurado (servers=[] dynamic-servers=[]), pero sí salida a
+Internet por IP. El enunciado pide la prueba con nombre de dominio "si la configuración
+DNS lo permite".
+
+Clave del profesor: la instalada en vcorp_auditor en los cuatro routers tiene la huella
+SHA256:l4PBUaqvAae9BinLB1rAZ4xd+dEG+9AQNton9AzfICg, la misma que
+configs/ssh/vcorp_auditor.pub (ssh-keygen -lf), sin cambios respecto a upstream.
+
+Persistencia: los routers se habían apagado el 2026-12-10 y al volver a encenderlos
+conservan direcciones, RIP, NAT, usuarios y claves (salidas de abajo).
+
+============================================================
+mikrotik0
+============================================================
+### $ ssh -i ~/.ssh/vcorp_sysadmin -p 2200 sysadmin@127.0.0.1
+  name: mikrotik0
+
+Flags: R - RUNNING
+Columns: NAME, MTU, MAC-ADDRESS, ARP
+#   NAME     MTU  MAC-ADDRESS        ARP    
+0 R ether1  1500  08:00:27:EB:B9:EE  enabled
+1 R ether2  1500  08:00:27:BE:BB:A8  enabled
+2 R ether3  1500  08:00:27:BC:04:96  enabled
+3 R ether4  1500  08:00:27:C8:2D:F6  enabled
+4   ether5  1500  08:00:27:04:2B:62  enabled
+5   ether6  1500  08:00:27:98:C8:72  enabled
+6   ether7  1500  08:00:27:6A:F7:48  enabled
+7   ether8  1500  08:00:27:E4:73:4B  enabled
+
+Flags: D - DYNAMIC
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+#   ADDRESS         NETWORK      INTERFACE  VRF 
+0   10.17.0.225/30  10.17.0.224  ether2     main
+1   10.17.0.193/27  10.17.0.192  ether3     main
+2   10.17.0.129/26  10.17.0.128  ether4     main
+;;; VirtualCorp VPN
+3   10.17.10.1/24   10.17.10.0   wg-vcorp   main
+4 D 10.0.2.15/24    10.0.2.0     ether1     main
+
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, r - RIP, d - DHCP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+    DST-ADDRESS     GATEWAY             ROUTING-TABLE  DISTANCE
+DAd 0.0.0.0/0       10.0.2.2            main                  1
+DAc 10.0.2.0/24     ether1              main                  0
+DAr 10.17.0.0/25    10.17.0.226%ether2  main                120
+DAc 10.17.0.128/26  ether4              main                  0
+DAc 10.17.0.192/27  ether3              main                  0
+DAc 10.17.0.224/30  ether2              main                  0
+DAr 10.17.0.228/30  10.17.0.226%ether2  main                120
+DAr 10.17.0.232/30  10.17.0.226%ether2  main                120
+DAr 10.17.1.0/24    10.17.0.226%ether2  main                120
+DAr 10.17.2.0/24    10.17.0.226%ether2  main                120
+DAr 10.17.3.0/25    10.17.0.226%ether2  main                120
+DAr 10.17.3.128/25  10.17.0.226%ether2  main                120
+DAc 10.17.10.0/24   wg-vcorp            main                  0
+
+> ping 10.17.0.226 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.226                                56  64 933us     
+    1 10.17.0.226                                56  64 1ms314us  
+    2 10.17.0.226                                56  64 1ms585us  
+    sent=3 received=3 packet-loss=0% min-rtt=933us avg-rtt=1ms277us 
+   max-rtt=1ms585us 
+
+> ping 10.17.0.230 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.230                                56  63 1ms891us  
+    1 10.17.0.230                                56  63 1ms887us  
+    2 10.17.0.230                                56  63 2ms44us   
+    sent=3 received=3 packet-loss=0% min-rtt=1ms887us avg-rtt=1ms940us 
+   max-rtt=2ms44us 
+
+> ping 10.17.0.234 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.234                                56  62 2ms510us  
+    1 10.17.0.234                                56  62 2ms712us  
+    2 10.17.0.234                                56  62 2ms691us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms510us avg-rtt=2ms637us 
+   max-rtt=2ms712us 
+
+> ping 1.1.1.1 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 1.1.1.1                                    56 255 5ms83us   
+    1 1.1.1.1                                    56 255 3ms981us  
+    2 1.1.1.1                                    56 255 9ms946us  
+    sent=3 received=3 packet-loss=0% min-rtt=3ms981us avg-rtt=6ms336us 
+   max-rtt=9ms946us 
+
+> :resolve google.com
+172.217.20.238
+> ping google.com count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 172.217.20.238                             56 255 22ms169us 
+    1 172.217.20.238                             56 255 58ms869us 
+    2 172.217.20.238                             56 255 77ms358us 
+    sent=3 received=3 packet-loss=0% min-rtt=22ms169us avg-rtt=52ms798us 
+   max-rtt=77ms358us 
+
+Columns: USER, KEY-TYPE, BITS, INFO
+#  USER           KEY-TYPE  BITS  INFO                      
+0  sysadmin       ed25519    256  vcorp_sysadmin@virtualcorp
+1  vcorp_auditor  ed25519    256  vcorp_auditor@virtualcorp 
+
+
+============================================================
+mikrotik1
+============================================================
+### $ ssh -i ~/.ssh/vcorp_sysadmin -p 22 sysadmin@10.17.0.226
+  name: mikrotik1
+
+Flags: R - RUNNING
+Columns: NAME, MTU, MAC-ADDRESS, ARP
+#   NAME     MTU  MAC-ADDRESS        ARP    
+0 R ether1  1500  08:00:27:B7:83:04  enabled
+1 R ether2  1500  08:00:27:7B:08:C5  enabled
+2 R ether3  1500  08:00:27:B9:74:0D  enabled
+3 R ether4  1500  08:00:27:B3:42:D5  enabled
+4   ether5  1500  08:00:27:00:D2:2D  enabled
+5   ether6  1500  08:00:27:33:D2:81  enabled
+6   ether7  1500  08:00:27:DD:E8:6F  enabled
+7   ether8  1500  08:00:27:57:C4:76  enabled
+
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+# ADDRESS         NETWORK      INTERFACE  VRF 
+0 10.17.0.226/30  10.17.0.224  ether2     main
+1 10.17.0.229/30  10.17.0.228  ether3     main
+2 10.17.0.1/25    10.17.0.0    ether4     main
+
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC, r - RIP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS     GATEWAY             ROUTING-TABLE  DISTANCE
+0  As 0.0.0.0/0       10.17.0.225         main                  1
+  DAr 10.0.2.0/24     10.17.0.225%ether2  main                120
+  DAc 10.17.0.0/25    ether4              main                  0
+  DAr 10.17.0.128/26  10.17.0.225%ether2  main                120
+  DAr 10.17.0.192/27  10.17.0.225%ether2  main                120
+  DAc 10.17.0.224/30  ether2              main                  0
+  DAc 10.17.0.228/30  ether3              main                  0
+  DAr 10.17.0.232/30  10.17.0.230%ether3  main                120
+  DAr 10.17.1.0/24    10.17.0.230%ether3  main                120
+  DAr 10.17.2.0/24    10.17.0.230%ether3  main                120
+  DAr 10.17.3.0/25    10.17.0.230%ether3  main                120
+  DAr 10.17.3.128/25  10.17.0.230%ether3  main                120
+  DAr 10.17.10.0/24   10.17.0.225%ether2  main                120
+
+> ping 10.17.0.225 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.225                                56  64 949us     
+    1 10.17.0.225                                56  64 1ms299us  
+    2 10.17.0.225                                56  64 1ms570us  
+    sent=3 received=3 packet-loss=0% min-rtt=949us avg-rtt=1ms272us 
+   max-rtt=1ms570us 
+
+> ping 10.17.0.230 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.230                                56  64 1ms51us   
+    1 10.17.0.230                                56  64 1ms291us  
+    2 10.17.0.230                                56  64 1ms539us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms51us avg-rtt=1ms293us 
+   max-rtt=1ms539us 
+
+> ping 10.17.0.234 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.234                                56  63 1ms682us  
+    1 10.17.0.234                                56  63 2ms52us   
+    2 10.17.0.234                                56  63 1ms692us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms682us avg-rtt=1ms808us 
+   max-rtt=2ms52us 
+
+> ping 1.1.1.1 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 1.1.1.1                                    56 254 8ms191us  
+    1 1.1.1.1                                    56 254 9ms547us  
+    2 1.1.1.1                                    56 254 5ms896us  
+    sent=3 received=3 packet-loss=0% min-rtt=5ms896us avg-rtt=7ms878us 
+   max-rtt=9ms547us 
+
+> :resolve google.com
+failure: dns server failure (:resolve; line 1)
+(:resolve detiene el script; DNS y claves consultados aparte:)
+> DNS: servers=[] dynamic-servers=[]
+Columns: USER, KEY-TYPE, BITS, INFO
+#  USER           KEY-TYPE  BITS  INFO                      
+0  sysadmin       ed25519    256  vcorp_sysadmin@virtualcorp
+1  vcorp_auditor  ed25519    256  vcorp_auditor@virtualcorp 
+
+
+============================================================
+mikrotik2
+============================================================
+### $ ssh -i ~/.ssh/vcorp_sysadmin -p 22 sysadmin@10.17.0.230
+  name: mikrotik2
+
+Flags: R - RUNNING
+Columns: NAME, MTU, MAC-ADDRESS, ARP
+#   NAME     MTU  MAC-ADDRESS        ARP    
+0 R ether1  1500  08:00:27:47:E0:A6  enabled
+1 R ether2  1500  08:00:27:4E:E1:8D  enabled
+2 R ether3  1500  08:00:27:DC:69:A5  enabled
+3 R ether4  1500  08:00:27:EB:BF:08  enabled
+4 R ether5  1500  08:00:27:B4:97:84  enabled
+5   ether6  1500  08:00:27:72:C6:CB  enabled
+6   ether7  1500  08:00:27:42:83:A0  enabled
+7   ether8  1500  08:00:27:A1:3B:78  enabled
+
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+# ADDRESS         NETWORK      INTERFACE  VRF 
+0 10.17.0.230/30  10.17.0.228  ether2     main
+1 10.17.0.233/30  10.17.0.232  ether3     main
+2 10.17.1.1/24    10.17.1.0    ether4     main
+3 10.17.2.1/24    10.17.2.0    ether5     main
+
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC, r - RIP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS     GATEWAY             ROUTING-TABLE  DISTANCE
+0  As 0.0.0.0/0       10.17.0.229         main                  1
+  DAr 10.0.2.0/24     10.17.0.229%ether2  main                120
+  DAr 10.17.0.0/25    10.17.0.229%ether2  main                120
+  DAr 10.17.0.128/26  10.17.0.229%ether2  main                120
+  DAr 10.17.0.192/27  10.17.0.229%ether2  main                120
+  DAr 10.17.0.224/30  10.17.0.229%ether2  main                120
+  DAc 10.17.0.228/30  ether2              main                  0
+  DAc 10.17.0.232/30  ether3              main                  0
+  DAc 10.17.1.0/24    ether4              main                  0
+  DAc 10.17.2.0/24    ether5              main                  0
+  DAr 10.17.3.0/25    10.17.0.234%ether3  main                120
+  DAr 10.17.3.128/25  10.17.0.234%ether3  main                120
+  DAr 10.17.10.0/24   10.17.0.229%ether2  main                120
+
+> ping 10.17.0.225 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.225                                56  63 1ms334us  
+    1 10.17.0.225                                56  63 1ms975us  
+    2 10.17.0.225                                56  63 2ms95us   
+    sent=3 received=3 packet-loss=0% min-rtt=1ms334us avg-rtt=1ms801us 
+   max-rtt=2ms95us 
+
+> ping 10.17.0.226 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.226                                56  64 739us     
+    1 10.17.0.226                                56  64 1ms650us  
+    2 10.17.0.226                                56  64 1ms753us  
+    sent=3 received=3 packet-loss=0% min-rtt=739us avg-rtt=1ms380us 
+   max-rtt=1ms753us 
+
+> ping 10.17.0.234 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.234                                56  64 1ms20us   
+    1 10.17.0.234                                56  64 1ms412us  
+    2 10.17.0.234                                56  64 1ms750us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms20us avg-rtt=1ms394us 
+   max-rtt=1ms750us 
+
+> ping 1.1.1.1 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 1.1.1.1                                    56 253 10ms134us 
+    1 1.1.1.1                                    56 253 7ms360us  
+    2 1.1.1.1                                    56 253 6ms735us  
+    sent=3 received=3 packet-loss=0% min-rtt=6ms735us avg-rtt=8ms76us 
+   max-rtt=10ms134us 
+
+> :resolve google.com
+failure: dns server failure (:resolve; line 1)
+(:resolve detiene el script; DNS y claves consultados aparte:)
+> DNS: servers=[] dynamic-servers=[]
+Columns: USER, KEY-TYPE, BITS, INFO
+#  USER           KEY-TYPE  BITS  INFO                      
+0  sysadmin       ed25519    256  vcorp_sysadmin@virtualcorp
+1  vcorp_auditor  ed25519    256  vcorp_auditor@virtualcorp 
+
+
+============================================================
+mikrotik3
+============================================================
+### $ ssh -i ~/.ssh/vcorp_sysadmin -p 22 sysadmin@10.17.0.234
+  name: mikrotik3
+
+Flags: R - RUNNING
+Columns: NAME, MTU, MAC-ADDRESS, ARP
+#   NAME     MTU  MAC-ADDRESS        ARP    
+0 R ether1  1500  08:00:27:5E:30:9C  enabled
+1 R ether2  1500  08:00:27:C2:40:D5  enabled
+2 R ether3  1500  08:00:27:87:BC:A6  enabled
+3 R ether4  1500  08:00:27:5F:09:CE  enabled
+4   ether5  1500  08:00:27:A0:B7:CB  enabled
+5   ether6  1500  08:00:27:F3:46:26  enabled
+6   ether7  1500  08:00:27:67:63:E5  enabled
+7   ether8  1500  08:00:27:16:13:C6  enabled
+
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+# ADDRESS         NETWORK      INTERFACE  VRF 
+0 10.17.0.234/30  10.17.0.232  ether2     main
+1 10.17.3.1/25    10.17.3.0    ether3     main
+2 10.17.3.129/25  10.17.3.128  ether4     main
+
+Flags: D - DYNAMIC; A - ACTIVE; c - CONNECT, s - STATIC, r - RIP
+Columns: DST-ADDRESS, GATEWAY, ROUTING-TABLE, DISTANCE
+#     DST-ADDRESS     GATEWAY             ROUTING-TABLE  DISTANCE
+0  As 0.0.0.0/0       10.17.0.233         main                  1
+  DAr 10.0.2.0/24     10.17.0.233%ether2  main                120
+  DAr 10.17.0.0/25    10.17.0.233%ether2  main                120
+  DAr 10.17.0.128/26  10.17.0.233%ether2  main                120
+  DAr 10.17.0.192/27  10.17.0.233%ether2  main                120
+  DAr 10.17.0.224/30  10.17.0.233%ether2  main                120
+  DAr 10.17.0.228/30  10.17.0.233%ether2  main                120
+  DAc 10.17.0.232/30  ether2              main                  0
+  DAr 10.17.1.0/24    10.17.0.233%ether2  main                120
+  DAr 10.17.2.0/24    10.17.0.233%ether2  main                120
+  DAc 10.17.3.0/25    ether3              main                  0
+  DAc 10.17.3.128/25  ether4              main                  0
+  DAr 10.17.10.0/24   10.17.0.233%ether2  main                120
+
+> ping 10.17.0.225 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.225                                56  62 2ms111us  
+    1 10.17.0.225                                56  62 4ms782us  
+    2 10.17.0.225                                56  62 4ms471us  
+    sent=3 received=3 packet-loss=0% min-rtt=2ms111us avg-rtt=3ms788us 
+   max-rtt=4ms782us 
+
+> ping 10.17.0.226 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.226                                56  63 1ms258us  
+    1 10.17.0.226                                56  63 3ms186us  
+    2 10.17.0.226                                56  63 2ms968us  
+    sent=3 received=3 packet-loss=0% min-rtt=1ms258us avg-rtt=2ms470us 
+   max-rtt=3ms186us 
+
+> ping 10.17.0.230 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 10.17.0.230                                56  64 986us     
+    1 10.17.0.230                                56  64 1ms832us  
+    2 10.17.0.230                                56  64 1ms781us  
+    sent=3 received=3 packet-loss=0% min-rtt=986us avg-rtt=1ms533us 
+   max-rtt=1ms832us 
+
+> ping 1.1.1.1 count=3
+  SEQ HOST                                     SIZE TTL TIME       STATUS      
+    0 1.1.1.1                                    56 252 10ms300us 
+    1 1.1.1.1                                    56 252 8ms565us  
+    2 1.1.1.1                                    56 252 12ms503us 
+    sent=3 received=3 packet-loss=0% min-rtt=8ms565us avg-rtt=10ms456us 
+   max-rtt=12ms503us 
+
+> :resolve google.com
+failure: dns server failure (:resolve; line 1)
+(:resolve detiene el script; DNS y claves consultados aparte:)
+> DNS: servers=[] dynamic-servers=[]
+Columns: USER, KEY-TYPE, BITS, INFO
+#  USER           KEY-TYPE  BITS  INFO                      
+0  sysadmin       ed25519    256  vcorp_sysadmin@virtualcorp
+1  vcorp_auditor  ed25519    256  vcorp_auditor@virtualcorp 
+
+

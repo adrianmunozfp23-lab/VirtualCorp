@@ -37,15 +37,15 @@ Confirm that all four VMs appear in VirtualBox, under the `/VirtualCorp/Routers`
 
 | Router | Transit address |
 | --- | --- |
-| `mikrotik0` | `10.1.0.225` |
-| `mikrotik1` | `10.1.0.226` |
-| `mikrotik2` | `10.1.0.230` |
-| `mikrotik3` | `10.1.0.234` |
+| `mikrotik0` | `10.17.0.225` |
+| `mikrotik1` | `10.17.0.226` |
+| `mikrotik2` | `10.17.0.230` |
+| `mikrotik3` | `10.17.0.234` |
 
 From each router, ping the other three addresses. For example:
 
 ```text
-ping 10.1.0.226 count=4
+ping 10.17.0.226 count=4
 ```
 
 Then check internet connectivity from each router:
@@ -55,6 +55,34 @@ ping 1.1.1.1 count=4
 ```
 
 The lab is ready when all four routers can reach one another and each can reach the internet.
+
+## Actividad 1: routers MikroTik
+
+Delegación 17, rango asignado `10.17.0.0/16`. Las evidencias de la validación están en `docs/evidencies/routers_validacio.txt`.
+
+### Direccionamiento
+
+En `infrastructure/bash/deploy_routers.sh` se sustituyeron las direcciones de ejemplo `10.1.x.x` por las de la delegación, manteniendo la estructura del diseño de red:
+
+| Router | Interfaces | Puerta de enlace |
+| --- | --- | --- |
+| `mikrotik0` | `10.17.0.225/30` (tránsito con m1), `10.17.0.193/27` (DMZ), NAT de VirtualBox en ether1 | DHCP de VirtualBox |
+| `mikrotik1` | `10.17.0.226/30`, `10.17.0.229/30`, `10.17.0.1/25` (planta 0) | `10.17.0.225` |
+| `mikrotik2` | `10.17.0.230/30`, `10.17.0.233/30`, `10.17.1.1/24` (planta 1), `10.17.2.1/24` (planta 2) | `10.17.0.229` |
+| `mikrotik3` | `10.17.0.234/30`, `10.17.3.1/25` (planta 3), `10.17.3.129/25` (dirección) | `10.17.0.233` |
+
+Todas las redes caen dentro de `10.17.0.0/16` y no se solapan. Los routers intercambian rutas por RIP y salen a Internet por el NAT de `mikrotik0`.
+
+### Acceso SSH
+
+- `router_base.sh` crea los usuarios `sysadmin` (clave personal `vcorp_sysadmin.pub`) y `vcorp_auditor` (clave del profesor, `configs/ssh/vcorp_auditor.pub`), ambos en el grupo `full`, e importa cada clave pública con `/user ssh-keys import`.
+- `mikrotik0` es accesible desde el anfitrión por `127.0.0.1:2200` (reenvío NAT de VirtualBox). Los otros tres routers solo tienen interfaces en redes internas.
+
+### Problemas encontrados y solución
+
+1. **La clave del profesor se sobrescribía.** `make ssh-keys` (`create_ssh_keys.sh`) generaba un par `vcorp_auditor` propio y reemplazaba `configs/ssh/vcorp_auditor.pub`, así que en los routers se instalaba una clave que no era la del profesor. Se restauró el fichero original desde `upstream/main`, se quitó la generación de esa clave del script y se volvieron a desplegar los routers. Se comprobó que la huella instalada (`SHA256:l4PBUaqvAae9BinLB1rAZ4xd+dEG+9AQNton9AzfICg`) coincide con la del fichero.
+2. **Tabla de direcciones del README.** El apartado *Check the lab* tenía las direcciones de ejemplo `10.1.0.x`; se corrigieron a `10.17.0.x`.
+3. **Resolución de nombres.** Solo `mikrotik0` resuelve nombres, porque recibe el DNS de VirtualBox (`10.0.2.3`) por DHCP. `mikrotik1` a `mikrotik3` no tienen servidor DNS configurado, pero salen a Internet por IP (ping a `1.1.1.1` correcto). El enunciado pide la prueba con nombre de dominio solo "si la configuración DNS lo permite", así que no se ha cambiado.
 
 ## Activitat 3: Ansible i VPN WireGuard
 
