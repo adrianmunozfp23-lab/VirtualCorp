@@ -16,8 +16,8 @@ Las versiones NO se buscan automáticamente. Están fijadas en `infrastructure/b
 | Debian (Trixie, amd64) | 13.7.0 | `debian-13.7.0-amd64-netinst.iso` | `a7ef94ac2fb9a7fec454552abd629b7cc9d5155c886165a45649f5ce6167e355` |
 | Proxmox VE | 9.2-1 | `proxmox-ve_9.2-1.iso` | `4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c` |
 
-- URL de Debian: `https://cdimage.debian.org/debian-cd/13.7.0/amd64/iso-cd/debian-13.7.0-amd64-netinst.iso`
-- URL de Proxmox: `https://enterprise.proxmox.com/iso/proxmox-ve_9.2-1.iso` (ver incidencias: `download.proxmox.com` tiene un certificado que no cubre ese nombre).
+- URL de Debian: `https://cdimage.debian.org/cdimage/archive/13.7.0/amd64/iso-cd/debian-13.7.0-amd64-netinst.iso` (ver incidencias: la URL original del enunciado, `https://cdimage.debian.org/debian-cd/13.7.0/...`, ya no existe).
+- URL de Proxmox: `https://download.proxmox.com/iso/proxmox-ve_9.2-1.iso` (URL oficial del enunciado).
 - Las ISOs se guardan en `artifacts/images/iso/` y NO se versionan (`.gitignore`). La función `fetch_iso` verifica el SHA256 y reanuda las descargas interrumpidas.
 - Otras variables de `common.sh`: nombres de los templates, tamaños de disco, parámetros de `pve01` (`PVE_*`) y rutas (`ISO_DIR`, `BUILD_DIR`, `SECRETS_DIR`, `EQUIPMENT_FILE`).
 - Lista de equipos: `configs/equipment.csv` (`nombre;tipo;grupo;ram_mb;cpus;redes`).
@@ -111,7 +111,8 @@ Solo `mikrotik0` tiene una NIC en modo NAT (salida a Internet). Salvo `pve01`, l
 
 1. **Clave del profesor sobrescrita.** `create_ssh_keys.sh` generaba un par `vcorp_auditor` propio y copiaba su pública a `configs/ssh/`. Se restauró la clave original desde `upstream/main`, se eliminó del script la generación de esa clave y se recrearon los routers.
 2. **Nombres de red.** Los routers usaban `r0-r1`, `r1-r2`, `r2-r3` y `pl3-direccio`. Se cambiaron a los nombres del enunciado (`rt0_1`, `rt1_2`, `rt2_3`, `pl3_direccio`) y se añadió la red `privada` a `mikrotik0` (`10.17.0.129/26`) para que `pve01` tenga puerta de enlace.
-3. **Certificado de `download.proxmox.com`.** Cubre `enterprise.proxmox.com` y sus nodos pero no ese nombre (diagnosticado con `openssl s_client`). Se fijó `enterprise.proxmox.com`; la versión y el SHA256 no cambian.
+3. **Certificado de `download.proxmox.com`.** Durante el desarrollo su certificado no cubría ese nombre (diagnosticado con `openssl s_client`) y se usó temporalmente `enterprise.proxmox.com`. El 2026-12-12 se comprobó que el certificado vuelve a ser válido y se restauró la URL oficial; la versión y el SHA256 no cambian.
+11. **URL de Debian retirada (404).** Al publicarse una versión más nueva, Debian movió la 13.7.0 de `debian-cd/` a `cdimage/archive/13.7.0/`. Siguiendo el enunciado, no se cambió de versión: se comprobó en el `SHA256SUMS` del archivo oficial que la ISO es la misma (SHA256 idéntico) y se actualizó solo la URL en `common.sh`.
 4. **`log_error` no existía** (solo `log_err`). Se añadió un alias en `common.sh`.
 5. **`ARTIFACTS_DIR` inconsistente** entre `.env.example` y `common.sh`: las rutas nuevas parten de `PROJECT_ROOT`.
 6. **RAM de pve01:** 6 GB en lugar de 8 GB, para dejar margen a los routers.

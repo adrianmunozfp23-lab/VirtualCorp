@@ -98,12 +98,12 @@ EQUIPMENT_FILE="${EQUIPMENT_FILE:-${CONFIGS_DIR}/equipment.csv}"
 # Versions FIXES (no cercar mai l'última versió automàticament)
 DEBIAN_VERSION="${DEBIAN_VERSION:-13.7.0}"
 DEBIAN_ISO_FILENAME="${DEBIAN_ISO_FILENAME:-debian-${DEBIAN_VERSION}-amd64-netinst.iso}"
-DEBIAN_ISO_URL="${DEBIAN_ISO_URL:-https://cdimage.debian.org/debian-cd/${DEBIAN_VERSION}/amd64/iso-cd/${DEBIAN_ISO_FILENAME}}"
+DEBIAN_ISO_URL="${DEBIAN_ISO_URL:-https://cdimage.debian.org/cdimage/archive/${DEBIAN_VERSION}/amd64/iso-cd/${DEBIAN_ISO_FILENAME}}"
 DEBIAN_ISO_SHA256="${DEBIAN_ISO_SHA256:-a7ef94ac2fb9a7fec454552abd629b7cc9d5155c886165a45649f5ce6167e355}"
 
 PVE_VERSION="${PVE_VERSION:-9.2-1}"
 PVE_ISO_FILENAME="${PVE_ISO_FILENAME:-proxmox-ve_${PVE_VERSION}.iso}"
-PVE_ISO_URL="${PVE_ISO_URL:-https://enterprise.proxmox.com/iso/${PVE_ISO_FILENAME}}"
+PVE_ISO_URL="${PVE_ISO_URL:-https://download.proxmox.com/iso/${PVE_ISO_FILENAME}}"
 PVE_ISO_SHA256="${PVE_ISO_SHA256:-4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c}"
 
 # Templates Debian
